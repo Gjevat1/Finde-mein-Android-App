@@ -1,0 +1,69 @@
+name: App bauen und veröffentlichen
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Code holen
+        uses: actions/checkout@v4
+
+      - name: Signaturschlüssel prüfen
+        env:
+          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          KEYSTORE_PW: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PW" ]; then
+            echo "::error::Die Geheimnisse SIGNING_KEYSTORE_B64 und SIGNING_PASSWORD fehlen (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+
+      - name: Java einrichten
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android-SDK einrichten
+        uses: android-actions/setup-android@v3
+
+      - name: Gradle einrichten
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Schlüssel ablegen
+        env:
+          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.p12"
+          echo "SIGNING_KEYSTORE_PATH=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
+
+      - name: App bauen
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: gradle --no-daemon assembleRelease
+
+      - name: Datei benennen
+        run: cp app/build/outputs/apk/release/app-release.apk Finde-mein-Android.apk
+
+      - name: Veröffentlichen
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Finde mein Android – Build ${{ github.run_number }}
+          make_latest: true
+          files: Finde-mein-Android.apk
+          body: |
+            Direkter Download: Finde-mein-Android.apk
+            Installation: Datei öffnen, „Aus dieser Quelle installieren" erlauben, installieren.
