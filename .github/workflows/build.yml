@@ -35,6 +35,8 @@ jobs:
 
       - name: Android-SDK einrichten
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
 
       - name: Gradle einrichten
         uses: gradle/actions/setup-gradle@v4
@@ -67,3 +69,4 @@ jobs:
           body: |
             Direkter Download: Finde-mein-Android.apk
             Installation: Datei öffnen, „Aus dieser Quelle installieren" erlauben, installieren.
+
